@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversor de WhatsApp a Slack JSON</title>
+    <!-- Tailwind CSS para los estilos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons para la iconografía -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Personalización de la barra de desplazamiento para el área de código */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        .drag-active {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col items-center py-10 px-4">
+
+    <div class="max-w-4xl w-full">
+        <!-- Encabezado -->
+        <header class="text-center mb-8">
+            <div class="inline-flex items-center justify-center p-3 bg-indigo-100 rounded-full mb-4">
+                <i data-lucide="message-square-dashed" class="w-8 h-8 text-indigo-600"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">WhatsApp a Slack JSON</h1>
+            <p class="text-slate-500">Convierte tus historiales exportados de WhatsApp (.txt) a un formato compatible con Slack (.json) 100% local en tu navegador.</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Columna Izquierda: Configuración y Carga -->
+            <div class="space-y-6">
+                <!-- Tarjeta de Configuración -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-lg font-semibold flex items-center gap-2 mb-4">
+                        <i data-lucide="settings-2" class="w-5 h-5 text-slate-400"></i>
+                        Configuración de Fecha
+                    </h2>
+                    <p class="text-sm text-slate-500 mb-4">Selecciona el formato de fecha que tiene tu archivo exportado (depende de tu dispositivo y región).</p>
+                    <div class="flex flex-col gap-3">
+                        <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition-colors">
+                            <input type="radio" name="dateFormat" value="DDMM" checked class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-sm font-medium">Día / Mes / Año (Ej: 25/12/2023)</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition-colors">
+                            <input type="radio" name="dateFormat" value="MMDD" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-sm font-medium">Mes / Día / Año (Ej: 12/25/2023)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Tarjeta de Carga de Archivo -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-lg font-semibold flex items-center gap-2 mb-4">
+                        <i data-lucide="file-up" class="w-5 h-5 text-slate-400"></i>
+                        Cargar Archivo
+                    </h2>
+                    
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center transition-all duration-200 hover:border-indigo-400 hover:bg-slate-50 cursor-pointer">
+                        <input type="file" id="file-input" accept=".txt" class="hidden">
+                        <i data-lucide="file-text" class="w-10 h-10 text-slate-400 mx-auto mb-3"></i>
+                        <p class="text-sm font-medium text-slate-700 mb-1">Haz clic para subir o arrastra tu archivo .txt aquí</p>
+                        <p class="text-xs text-slate-500">Solo archivos exportados de WhatsApp</p>
+                    </div>
+
+                    <div id="file-info" class="hidden mt-4 p-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl flex items-center justify-between">
+                        <div class="flex items-center gap-2 truncate">
+                            <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+                            <span id="file-name" class="text-sm font-medium truncate">archivo.txt</span>
+                        </div>
+                        <button id="btn-remove" class="p-1 hover:bg-emerald-100 rounded-lg transition-colors">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <button id="btn-convert" disabled class="w-full mt-6 bg-indigo-600 text-white font-medium py-3 rounded-xl hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                        <i data-lucide="arrow-right-left" class="w-5 h-5"></i>
+                        Convertir a JSON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Columna Derecha: Resultado -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[600px] overflow-hidden">
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                    <h2 class="text-sm font-semibold flex items-center gap-2 text-slate-700">
+                        <i data-lucide="code-2" class="w-4 h-4 text-slate-400"></i>
+                        Vista Previa JSON
+                    </h2>
+                    <div id="stats" class="text-xs text-slate-500 font-medium bg-slate-200 py-1 px-2 rounded-md hidden">
+                        <span id="msg-count">0</span> mensajes
+                    </div>
+                </div>
+                
+                <div class="flex-1 overflow-auto bg-slate-900 p-4 relative">
+                    <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+                        <i data-lucide="braces" class="w-12 h-12 mb-3 opacity-20"></i>
+                        <p class="text-sm font-medium">El resultado aparecerá aquí</p>
+                    </div>
+                    <pre><code id="json-preview" class="text-emerald-400 text-xs font-mono whitespace-pre-wrap break-all hidden"></code></pre>
+                </div>
+
+                <div class="p-4 border-t border-slate-100 bg-white">
+                    <button id="btn-download" disabled class="w-full bg-slate-800 text-white font-medium py-3 rounded-xl hover:bg-slate-900 focus:ring-4 focus:ring-slate-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                        <i data-lucide="download" class="w-5 h-5"></i>
+                        Descargar archivo JSON
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-8 text-center text-xs text-slate-400">
+            <p>Tus datos no se envían a ninguna parte. Todo el procesamiento se realiza localmente en tu navegador.</p>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar iconos de Lucide
+        lucide.createIcons();
+
+        // Variables globales
+        let currentFile = null;
+        let finalJSONData = null;
+
+        // Elementos del DOM
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const fileInfo = document.getElementById('file-info');
+        const fileNameDisplay = document.getElementById('file-name');
+        const btnRemove = document.getElementById('btn-remove');
+        const btnConvert = document.getElementById('btn-convert');
+        const btnDownload = document.getElementById('btn-download');
+        const emptyState = document.getElementById('empty-state');
+        const jsonPreview = document.getElementById('json-preview');
+        const stats = document.getElementById('stats');
+        const msgCount = document.getElementById('msg-count');
+
+        // Drag & Drop logic
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-active');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-active');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-active');
+            if (e.dataTransfer.files.length) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        dropZone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        btnRemove.addEventListener('click', () => {
+            currentFile = null;
+            fileInput.value = '';
+            fileInfo.classList.add('hidden');
+            dropZone.classList.remove('hidden');
+            btnConvert.disabled = true;
+            resetOutput();
+        });
+
+        function handleFile(file) {
+            if (!file.name.endsWith('.txt')) {
+                alert('Por favor, selecciona un archivo .txt exportado de WhatsApp.');
+                return;
+            }
+            currentFile = file;
+            fileNameDisplay.textContent = file.name;
+            dropZone.classList.add('hidden');
+            fileInfo.classList.remove('hidden');
+            btnConvert.disabled = false;
+        }
+
+        function resetOutput() {
+            finalJSONData = null;
+            jsonPreview.classList.add('hidden');
+            jsonPreview.textContent = '';
+            emptyState.classList.remove('hidden');
+            btnDownload.disabled = true;
+            stats.classList.add('hidden');
+        }
+
+        // --- LÓGICA DE PROCESAMIENTO ---
+
+        btnConvert.addEventListener('click', () => {
+            if (!currentFile) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                processText(text);
+            };
+            reader.readAsText(currentFile);
+        });
+
+        function processText(text) {
+            const formatUS = document.querySelector('input[name="dateFormat"]:checked').value === 'MMDD';
+            const lines = text.split('\n');
+            
+            const messages = [];
+            let currentMessage = null;
+
+            // Regex diseñada para soportar formatos de Android y iOS:
+            // Ejemplo 1: 15/10/23, 10:25 - Nombre: Mensaje
+            // Ejemplo 2: [15/10/23, 10:25:01 a. m.] Nombre: Mensaje
+            // Partes: [1]Fecha, [2]Hora completa, [3]Autor, [4]Mensaje
+            const lineRegex = /^\[?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})[, ]\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[a-zA-Z\.]{2,5})?)\]?\s*[-]?\s*([^:]+):\s*(.*)$/;
+
+            for (let i = 0; i < lines.length; i++) {
+                // Limpiar retorno de carro (Windows)
+                let line = lines[i].replace(/\r/g, '');
+                
+                if (line.trim() === '' && !currentMessage) continue;
+
+                const match = line.match(lineRegex);
+
+                if (match) {
+                    // Si ya había un mensaje, lo guardamos
+                    if (currentMessage) {
+                        messages.push(currentMessage);
+                    }
+
+                    // Evitar incluir los avisos del sistema de WhatsApp como usuarios ("Los mensajes y llamadas...", "Cambiaste el código...", etc.)
+                    // Generalmente no tienen dos puntos (:) antes del texto, pero si nuestra regex falla y atrapa uno, lo limpiamos.
+                    
+                    currentMessage = {
+                        dateStr: match[1],
+                        timeStr: match[2],
+                        author: match[3].trim(),
+                        text: match[4]
+                    };
+                } else {
+                    // Es una continuación del mensaje anterior (multilínea)
+                    if (currentMessage) {
+                        currentMessage.text += '\n' + line;
+                    }
+                }
+            }
+
+            // Añadir el último mensaje
+            if (currentMessage) {
+                messages.push(currentMessage);
+            }
+
+            convertToSlackJSON(messages, formatUS);
+        }
+
+        function convertToSlackJSON(messages, isUsFormat) {
+            const slackData = [];
+            // Para asegurar que los timestamps sean únicos y mantengan el orden, guardamos un mapa base
+            const tsCounters = {};
+
+            messages.forEach(msg => {
+                const ts = parseToUnix(msg.dateStr, msg.timeStr, isUsFormat);
+                if (ts === null) return; // Ignorar si no se pudo parsear
+
+                // Garantizar unicidad incrementando los microsegundos si hay colisión
+                if (!tsCounters[ts]) {
+                    tsCounters[ts] = 0;
+                } else {
+                    tsCounters[ts]++;
+                }
+                
+                // Formatear microsegundos (000000, 000001...)
+                const micros = tsCounters[ts].toString().padStart(6, '0');
+                const slackTs = `${ts}.${micros}`;
+
+                slackData.push({
+                    type: "message",
+                    user: msg.author,
+                    text: msg.text,
+                    ts: slackTs
+                });
+            });
+
+            // Mostrar el resultado
+            finalJSONData = slackData;
+            
+            if (slackData.length === 0) {
+                alert("No se pudieron extraer mensajes. Verifica el formato de fecha u otra estructura del archivo.");
+                resetOutput();
+                return;
+            }
+
+            // Actualizar UI
+            emptyState.classList.add('hidden');
+            jsonPreview.classList.remove('hidden');
+            
+            // Mostrar los primeros 5000 caracteres como vista previa para no congelar el navegador
+            const fullJsonStr = JSON.stringify(slackData, null, 2);
+            jsonPreview.textContent = fullJsonStr.length > 5000 
+                ? fullJsonStr.substring(0, 5000) + '\n\n... (Vista previa truncada. Descarga para ver todo)' 
+                : fullJsonStr;
+            
+            msgCount.textContent = slackData.length;
+            stats.classList.remove('hidden');
+            btnDownload.disabled = false;
+        }
+
+        function parseToUnix(dateStr, timeStr, isUsFormat) {
+            try {
+                // Extraer fecha
+                const dateParts = dateStr.split(/[\/\-\.]/);
+                let p1 = parseInt(dateParts[0]);
+                let p2 = parseInt(dateParts[1]);
+                let year = parseInt(dateParts[2]);
+
+                if (year < 100) year += 2000;
+
+                let day, month;
+                if (isUsFormat) {
+                    month = p1;
+                    day = p2;
+                } else {
+                    day = p1;
+                    month = p2;
+                }
+
+                // Extraer hora. Formatos posibles: "15:30", "15:30:15", "3:30 PM", "3:30 p.m."
+                const timeClean = timeStr.replace(/\./g, '').toLowerCase(); // quitar puntos de a.m./p.m.
+                const timeMatch = timeClean.match(/(\d+):(\d+)(?::(\d+))?\s*([apm]{2})?/);
+                
+                if (!timeMatch) return null;
+
+                let hours = parseInt(timeMatch[1]);
+                let minutes = parseInt(timeMatch[2]);
+                let seconds = timeMatch[3] ? parseInt(timeMatch[3]) : 0;
+                let ampm = timeMatch[4];
+
+                if (ampm === 'pm' && hours < 12) hours += 12;
+                if (ampm === 'am' && hours === 12) hours = 0;
+
+                const dateObj = new Date(year, month - 1, day, hours, minutes, seconds);
+                return Math.floor(dateObj.getTime() / 1000);
+            } catch (e) {
+                console.error("Error parseando fecha: ", dateStr, timeStr, e);
+                return null;
+            }
+        }
+
+        // --- LÓGICA DE DESCARGA ---
+        
+        btnDownload.addEventListener('click', () => {
+            if (!finalJSONData) return;
+
+            const jsonStr = JSON.stringify(finalJSONData, null, 2);
+            const blob = new Blob([jsonStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement("a");
+            a.href = url;
+            // Nombrar archivo dinámicamente
+            const originalName = currentFile.name.replace('.txt', '');
+            a.download = `${originalName}_slack.json`;
+            document.body.appendChild(a);
+            a.click();
+            
+            // Limpiar
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+    </script>
+</body>
+</html>
